@@ -207,7 +207,7 @@ describeIntegration('AdminForceCreateReservationHandler (통합)', () => {
     jest.clearAllMocks();
   });
 
-  it('SUPER 관리자는 예약을 생성한다', async () => {
+  it('SUPER 관리자가 지정한 생성자만 예약 참여자로 저장된다', async () => {
     const result = await handler.execute(
       new AdminForceCreateReservationCommand(
         {
@@ -217,7 +217,7 @@ describeIntegration('AdminForceCreateReservationHandler (통합)', () => {
           title: '통합-관리자-생성',
           reservationType: 'REGULAR',
           participationAvailable: true,
-          creatorId: superAdminMemberId,
+          creatorId: nonAdminMemberId,
         },
         superAdminMemberId,
       ),
@@ -229,11 +229,16 @@ describeIntegration('AdminForceCreateReservationHandler (통합)', () => {
 
     const row = await prisma.reservation.findFirst({
       where: { title: '통합-관리자-생성' },
-      select: { reservationId: true, creatorId: true },
+      select: {
+        reservationId: true,
+        creatorId: true,
+        participators: { select: { memberId: true } },
+      },
     });
     expect(row).not.toBeNull();
     trackReservationId(row!.reservationId);
-    expect(row!.creatorId).toBe(superAdminMemberId);
+    expect(row!.creatorId).toBe(nonAdminMemberId);
+    expect(row!.participators).toEqual([{ memberId: nonAdminMemberId }]);
     expect(
       eventPublisher.sendAdminForceCancelledNotification,
     ).not.toHaveBeenCalled();

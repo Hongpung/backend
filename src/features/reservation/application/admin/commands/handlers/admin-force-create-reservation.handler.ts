@@ -11,7 +11,6 @@ import {
 } from 'src/features/reservation/application/ports/out/reservation.repository.port';
 import { AppKstDateTime } from 'src/common/time-format/app-kst-datetime';
 import { ReservationEntity } from 'src/features/reservation/domain/entities/reservation.entity';
-import { ReservationCreator } from 'src/features/reservation/domain/entities/reservation-creator.entity';
 import type { ReservationType } from 'src/features/reservation/reservation.types';
 import type { ForceCreateReservationInput } from 'src/features/reservation/application/ports/in/reservation-user-command.types';
 import { ReservationEventPublisherPort } from 'src/features/reservation/application/ports/out/reservation-event-publisher.port';
@@ -116,9 +115,12 @@ export class AdminForceCreateReservationHandler
   private async loadCreatorForForceCreate(
     creatorMemberId: number,
     explicitCreatorId: number | null | undefined,
-  ): Promise<ReservationCreator> {
+  ) {
     try {
-      return await this.resourceLoader.loadCreator(creatorMemberId);
+      return await this.resourceLoader.loadCreatorAndParticipators(
+        creatorMemberId,
+        [],
+      );
     } catch (error) {
       if (explicitCreatorId != null && error instanceof ForbiddenException) {
         throw new BadRequestException('생성자(회원) 정보를 찾을 수 없습니다.');
@@ -157,7 +159,7 @@ export class AdminForceCreateReservationHandler
     }
 
     const creatorMemberId = dto.creatorId ?? adminId;
-    const creator = await this.loadCreatorForForceCreate(
+    const { creator, participators } = await this.loadCreatorForForceCreate(
       creatorMemberId,
       dto.creatorId,
     );
@@ -170,7 +172,7 @@ export class AdminForceCreateReservationHandler
       reservationType: reservationType as Exclude<ReservationType, 'EXTERNAL'>,
       participationAvailable,
       creator,
-      participators: [],
+      participators,
       borrowInstruments: [],
     });
   }
